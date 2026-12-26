@@ -31,6 +31,71 @@ __set_trap() {
   trap -- "$current" "$signal"
 }
 
+# Runs the commands given to `on_exit`, the newest first. One that fails must
+# not stop the others or replace the script's exit code.
+__run_on_exit() {
+  # An odd name, as a function of the script would see this local variable.
+  local __cmd
+
+  while ((${#__ON_EXIT[@]})); do
+    __cmd=${__ON_EXIT[-1]}
+    unset '__ON_EXIT[-1]'
+    eval "$__cmd" || true
+  done
+}
+
+# Run a command when the script ends: at the end, on an error, or when killed.
+# Usage: on_exit CMD [ARGS...]
+function on_exit() {
+  local cmd
+  printf -v cmd '%q ' "${@:?on_exit needs a command}"
+
+  # A subshell starts with a copy of its parent's list. Those are not its own.
+  if [ "${__ON_EXIT_PID:-}" != "$BASHPID" ]; then
+    __ON_EXIT=()
+    __ON_EXIT_PID=$BASHPID
+  fi
+
+  __ON_EXIT+=("$cmd")
+  __set_trap "EXIT" "__run_on_exit"
+}
+
+# Write a command's output to a file, only when the command succeeds. Until then
+# the output is in FILE.part, so a failure never leaves half a file behind.
+# Usage: save_output FILE CMD [ARGS...]
+function save_output() {
+  # Odd names, as CMD can be a function of the script, which would see these
+  # local variables instead of its own.
+  local __save_file="$1"
+  local __save_code=0 __save_link __save_links=0
+  shift
+
+  # A full path, as the command or the script may move to another folder.
+  if [[ "$__save_file" != /* ]]; then __save_file="${PWD}/${__save_file}"; fi
+
+  # Follow links, as `>` does, so `mv` doesn't replace them. The limit is for
+  # links that point to each other.
+  while [ -L "$__save_file" ] && ((__save_links++ < 40)); do
+    __save_link=$(readlink "$__save_file")
+    if [[ "$__save_link" != /* ]]; then __save_link="${__save_file%/*}/${__save_link}"; fi
+    __save_file=$__save_link
+  done
+  # `>` can't write to such links or to a folder, so let bash print why.
+  if [ -L "$__save_file" ] || [ -d "$__save_file" ]; then : >"$__save_file" || return; fi
+
+  on_exit rm -f "${__save_file}.part"
+
+  "$@" >"${__save_file}.part" || __save_code=$?
+
+  if [ "$__save_code" -eq 0 ]; then
+    mv -f "${__save_file}.part" "$__save_file"
+  else
+    rm -f "${__save_file}.part"
+  fi
+
+  return "$__save_code"
+}
+
 # Runs on exit, in case the script ends in the middle of `execute`: ends the
 # jobs still running and removes the file with their output.
 __execute_cleanup() {

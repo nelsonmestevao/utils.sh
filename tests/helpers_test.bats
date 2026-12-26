@@ -52,7 +52,7 @@ load ../scripts/helpers.sh
 
 @test "running a script directly prints its version" {
   local script
-  for script in execs formatting git helpers logging utils; do
+  for script in args execs formatting git helpers logging utils; do
     run_clean bash "scripts/${script}.sh"
 
     [ "$status" -eq 0 ]
@@ -61,7 +61,7 @@ load ../scripts/helpers.sh
 }
 
 @test "sourcing a script prints nothing" {
-  run_clean bash -c '. scripts/utils.sh; . scripts/execs.sh; . scripts/formatting.sh; . scripts/git.sh'
+  run_clean bash -c '. scripts/utils.sh; . scripts/args.sh; . scripts/execs.sh; . scripts/formatting.sh; . scripts/git.sh'
 
   [ "$status" -eq 0 ]
   [ -z "$output" ]
