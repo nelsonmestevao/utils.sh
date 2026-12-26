@@ -31,3 +31,9 @@ load ../../scripts/utils.sh
 
   [ "$result" == "test-name-com" ]
 }
+
+@test "sanitize_name prints names that turn into echo options" {
+  run sanitize_name '.n'
+
+  [ "$output" = "-n" ]
+}

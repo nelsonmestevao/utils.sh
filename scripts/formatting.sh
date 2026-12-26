@@ -3,9 +3,10 @@
 set -Eeuo pipefail
 
 # shellcheck source=./helpers.sh
-. "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+. -- "$(dirname -- "${BASH_SOURCE[0]}")/helpers.sh"
 
 __ansi() {
+  local IFS=' '
   printf '\e[%sm%s\e[0m\n' "$1" "${*:2}"
 }
 
@@ -34,20 +35,16 @@ function format() {
   # Unknown or missing names fall back to 0 (reset).
   # `shift 2 || shift`, so a flag without a value can't loop forever.
   while (($#)); do
-    case "$1" in
-      -c | --color)
-        color=${COLORS[${2:-reset}]:-0}
-        shift 2 || shift
-        ;;
-      -t | --type)
-        type=${TYPES[${2:-reset}]:-0}
-        shift 2 || shift
-        ;;
-      *)
-        texts+=("$1")
-        shift
-        ;;
-    esac
+    if [ "$1" = -c ] || [ "$1" = --color ]; then
+      color=${COLORS[${2:-reset}]:-0}
+      shift 2 || shift
+    elif [ "$1" = -t ] || [ "$1" = --type ]; then
+      type=${TYPES[${2:-reset}]:-0}
+      shift 2 || shift
+    else
+      texts+=("$1")
+      shift
+    fi
   done
 
   if ((color > 0)); then

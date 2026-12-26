@@ -3,7 +3,7 @@
 set -Eeuo pipefail
 
 # shellcheck source=./helpers.sh
-. "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+. -- "$(dirname -- "${BASH_SOURCE[0]}")/helpers.sh"
 
 # Global (-g), so it still exists when this file is sourced inside a function.
 declare -gA LOG_LEVELS=([DEBUG]=0 [INFO]=1 [WARNING]=3 [ERROR]=4)
@@ -36,7 +36,7 @@ function __log() {
   # Get symbols from https://coolsymbol.com/
   printf ' %s ╞%s\n' "${COLOR}${BOLD}${LABEL}${RESET}" "${pad// /═}"
   for msg in "$@"; do
-    echo "• $msg"
+    printf '• %s\n' "$msg"
   done
   echo "${line// /═}"
 }
@@ -58,21 +58,21 @@ function log_info() {
   local MSGS=()
 
   while (($#)); do
-    case "$1" in
-      --label)
-        LABEL=${2^^}
-        shift 2
-        ;;
-      --) # end argument parsing
-        shift
-        MSGS+=("$@")
-        break
-        ;;
-      *) # preserve positional arguments, even ones that start with -
-        MSGS+=("$1")
-        shift
-        ;;
-    esac
+    if [ "$1" = --label ]; then
+      if (($# < 2)); then
+        echo "log_info: --label needs a name" >&2
+        return 2
+      fi
+      LABEL=${2^^}
+      shift 2
+    elif [ "$1" = -- ]; then
+      shift
+      MSGS+=("$@")
+      break
+    else
+      MSGS+=("$1")
+      shift
+    fi
   done
 
   __log "INFO" "$LABEL" "$BLUE" "${MSGS[@]}"

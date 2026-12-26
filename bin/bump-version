@@ -5,9 +5,13 @@
 
 set -Eeuo pipefail
 
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+CDPATH="" cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.."
 
 current=$(sed -n 's/^UTILS_VERSION=//p' scripts/helpers.sh)
+if [[ ! $current =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+  echo "Expected one UTILS_VERSION=X.Y.Z in scripts/helpers.sh" >&2
+  exit 1
+fi
 IFS=. read -r major minor patch <<<"$current"
 
 case "${1:-patch}" in

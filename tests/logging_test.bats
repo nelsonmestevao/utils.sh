@@ -168,3 +168,24 @@ load ../scripts/logging.sh
   [ "$status" -eq 0 ]
   [ "${lines[0]}" = " ${RED}>>>${RESET} ${BOLD}${YELLOW}C:\\temp${RESET} ${RED}⨯${RESET}" ]
 }
+
+@test "log_info returns a usage error for --label without a name" {
+  run_clean bash -c '. scripts/logging.sh; log_info --label || echo "status=$?"'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"--label"*"status=2"* ]]
+}
+
+@test "log messages stay literal with xpg_echo" {
+  shopt -s xpg_echo
+  run log_info 'C:\temp'
+
+  [ "${lines[1]}" = '• C:\temp' ]
+}
+
+@test "log_info treats --LABEL as text even with nocasematch" {
+  shopt -s nocasematch
+  run log_info --LABEL text
+
+  [ "${lines[1]}" = "• --LABEL" ]
+}

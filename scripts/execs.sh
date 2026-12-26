@@ -3,33 +3,43 @@
 set -Eeuo pipefail
 
 # shellcheck source=./helpers.sh
-. "$(dirname "${BASH_SOURCE[0]}")/helpers.sh"
+. -- "$(dirname -- "${BASH_SOURCE[0]}")/helpers.sh"
 
 # Add a command to a signal's trap, keeping the commands already there.
 __set_trap() {
-  local -r signal="$1" cmd="$2" newline=$'\n'
+  local -r signal="$1" cmd="$2" order="${3:-last}" newline=$'\n'
   local current=""
 
-  # Skip this in a subshell: there `trap -p` shows the parent's commands,
-  # which must not run again when the subshell ends. The downside: a trap the
-  # subshell set itself is also replaced, as bash can't tell the two apart.
-  if [ "$BASHPID" = "$$" ]; then
-    # `trap -p` prints `trap -- 'commands' SIGNAL`, so the commands end up in $3.
-    eval "set -- $(trap -p "$signal")"
-    current="${3:-}"
-  fi
+  # In a subshell Bash shows the parent's traps until the first trap change.
+  # Reset KILL, which cannot have a handler, to see only this shell's traps.
+  if [ "$BASHPID" != "$$" ]; then trap - KILL; fi
+  # `trap -p` prints `trap -- 'commands' SIGNAL`, so the commands end up in $3.
+  eval "set -- $(trap -p "$signal")"
+  current="${3:-}"
+  # In POSIX mode an unset trap prints as `trap -- - EXIT`.
+  if [ "$current" = - ]; then current=""; fi
 
-  if [[ "$current" != *"$cmd"* ]]; then
-    # Join with a newline, not `;`, in case the commands end in a comment or `&`.
-    # shellcheck disable=SC2064 # expand the commands now, on purpose
-    trap "${current:+$current$newline}$cmd" "$signal"
+  if [[ "$newline$current$newline" == *"$newline$cmd$newline"* ]]; then return 0; fi
+
+  # A newline also works after a comment or `&`.
+  if [ "$order" = first ]; then
+    current="$cmd${current:+$newline$current}"
+  else
+    current="${current:+$current$newline}$cmd"
   fi
+  # shellcheck disable=SC2064 # expand the commands now, on purpose
+  trap -- "$current" "$signal"
 }
 
 # Runs on exit, in case the script ends in the middle of `execute`: ends the
 # jobs still running and removes the file with their output.
 __execute_cleanup() {
-  local pid
+  local pid IFS=$'\n'
+
+  # A signal can run the caller's EXIT trap while wait still hides stderr.
+  if [ -n "${__execute_stderr:-}" ]; then
+    exec 2>&"$__execute_stderr" {__execute_stderr}>&-
+  fi
 
   # Jobs may end on their own meanwhile, and their exit codes must not
   # replace the script's own exit code.
@@ -39,8 +49,9 @@ __execute_cleanup() {
   done
 
   if [ -n "${__EXECUTE_OUTPUT:-}" ]; then
-    rm -f "$__EXECUTE_OUTPUT"
+    rm -f -- "$__EXECUTE_OUTPUT"
   fi
+  return "${1:-0}"
 }
 
 __print_error_stream() {
@@ -84,37 +95,43 @@ __show_spinner() {
 }
 
 function execute() {
-  local -r CMDS="$1"
-  local -r MSG="${2:-$1}"
-
-  local exitCode=0
-  local cmdsPID=""
-
   # Global, so the cleanup on exit can find it.
-  __EXECUTE_OUTPUT="$(mktemp)"
-  __set_trap "EXIT" "__execute_cleanup"
+  __EXECUTE_OUTPUT="$(mktemp)" || return
+  # Run before a trap that may call exit. Keep $? for that trap under set -e.
+  __set_trap EXIT '__execute_cleanup "$?" && :' first
 
-  # Execute commands in background
-  eval "$CMDS" &>"$__EXECUTE_OUTPUT" &
-  cmdsPID=$!
+  # Start the command before any locals can hide the caller's variables.
+  eval -- "$1" &>"$__EXECUTE_OUTPUT" &
+  local -r cmdsPID=$!
+  local exitCode
 
   # Animate only on a terminal that can save the cursor position (not
   # TERM=dumb or unset). Logs and pipes get just the result line.
   if [ -t 1 ] && [ -n "$(__tput sc)" ]; then
-    __show_spinner "$cmdsPID" "$MSG"
+    __show_spinner "$cmdsPID" "${2:-$1}"
   fi
 
-  # Wait for the commands to no longer be executing
-  # in the background, and then get their exit code.
-  wait "$cmdsPID" &>/dev/null || exitCode=$?
+  # Hide Bash's job diagnostic if the command dies from a signal.
+  local __execute_stderr
+  exec {__execute_stderr}>&2 || __execute_stderr=""
+  while true; do
+    exitCode=0
+    wait "$cmdsPID" 2>/dev/null || exitCode=$?
+    # A caught signal interrupts wait but leaves the command in the job list.
+    if ((exitCode <= 128)) || ! jobs -p | grep -Fxq "$cmdsPID"; then break; fi
+  done
+  if [ -n "$__execute_stderr" ]; then
+    exec {__execute_stderr}>&-
+    __execute_stderr=""
+  fi
 
-  __print_result "$exitCode" "$MSG"
+  __print_result "$exitCode" "${2:-$1}"
 
   if [ "$exitCode" -ne 0 ]; then
     __print_error_stream <"$__EXECUTE_OUTPUT"
   fi
 
-  rm -f "$__EXECUTE_OUTPUT"
+  rm -f -- "$__EXECUTE_OUTPUT"
   __EXECUTE_OUTPUT=""
 
   return "$exitCode"

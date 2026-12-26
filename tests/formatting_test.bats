@@ -122,3 +122,16 @@ load ../scripts/formatting.sh
   [ "$status" -eq 0 ]
   [ "$output" = $'\e[0;0mtext\e[0;0m' ]
 }
+
+@test "bold joins words with spaces when IFS changes" {
+  IFS=: run bold one two
+
+  [ "$output" = $'\e[1mone two\e[0m' ]
+}
+
+@test "format treats -C as text even with nocasematch" {
+  shopt -s nocasematch
+  run format -C red
+
+  [ "$output" = $'\e[0;0m-C\nred\n\e[0;0m' ]
+}

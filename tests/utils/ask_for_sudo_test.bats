@@ -13,3 +13,19 @@ load ../../scripts/utils.sh
 
   [ "$(<"${BATS_TEST_TMPDIR}/calls")" = $'sudo -v\nsudo -n true' ]
 }
+
+@test "ask_for_sudo returns a failed password check without starting a job" {
+  sudo() {
+    echo "$*" >>"$BATS_TEST_TMPDIR/calls"
+    return 7
+  }
+  sleep() { :; }
+  kill() { return 1; }
+
+  local result=0
+  ask_for_sudo || result=$?
+  wait
+
+  [ "$result" -eq 7 ]
+  [ "$(<"$BATS_TEST_TMPDIR/calls")" = "-v" ]
+}

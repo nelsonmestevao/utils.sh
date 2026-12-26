@@ -44,7 +44,8 @@ log_success "Done"
 Every file except `colors.sh` turns on `set -Eeuo pipefail` in the script that
 sources it.
 
-Run a file on its own to print the version, e.g. `bash scripts/utils.sh`.
+Run any file except `colors.sh` on its own to print the version, e.g.
+`bash scripts/utils.sh`.
 
 ## Functions
 
@@ -62,6 +63,10 @@ Run a file on its own to print the version, e.g. `bash scripts/utils.sh`.
 Set `LOG_LEVEL` to hide the lower levels. From low to high: `DEBUG` (the
 default), `INFO`, `WARNING`, `ERROR`. Case does not matter.
 
+Flags are case-sensitive, even with `shopt -s nocasematch`. Use
+`log_info -- --label` to print the word `--label`. A final `--label` without
+a name returns 2 and prints an error to stderr.
+
 ### `execs.sh`
 
 | Function | What it does |
@@ -70,6 +75,10 @@ default), `INFO`, `WARNING`, `ERROR`. Case does not matter.
 
 The spinner shows only on a terminal. In logs and pipes you get just the
 result line.
+
+`execute` waits for the command even if a signal handler runs. On shell
+exit, it stops background jobs and removes its temporary file before the
+caller's `EXIT` trap runs.
 
 ### `formatting.sh`
 
@@ -88,14 +97,19 @@ Also loads `logging.sh`.
 
 | Function | What it does |
 | --- | --- |
-| `is_installed CMD`, `not_installed CMD` | Checks if a command exists. |
+| `is_installed CMD...`, `not_installed CMD...` | `is_installed` succeeds only if you give at least one name and all commands exist. Bash builtins and functions count. `not_installed` returns the opposite result. |
 | `load_env_file [-d] [FILE]` | Exports the variables in `FILE` (default `.env`). With `-d`, it also prints the file. |
-| `ask_for_sudo` | Asks for the sudo password once, and keeps it fresh until the script ends. |
+| `ask_for_sudo` | Asks for the sudo password once. If the check fails, it returns that status. Otherwise it keeps sudo fresh until the script ends. |
 | `ensure_confirmation` | Asks "Are you sure you want to proceed? [Y/n]" and exits on no. |
 | `get_os_name` | Prints the OS name in lowercase, like `linux` or `darwin`. |
 | `sanitize_name NAME` | Swaps each character that is not a letter or digit for `-`. |
 | `datetime` | Prints the UTC date and time, like `2026-11-13T20:13:21Z`. |
 | `timestamp` | Prints the UTC date and time, like `20261113201321`. |
+
+`load_env_file` runs the file as Bash code. Use only files you trust. It
+resolves relative names from the current directory and skips missing files
+with a warning. It keeps the caller's `set -a` setting and passes on errors
+from `source`.
 
 ### `git.sh`
 
