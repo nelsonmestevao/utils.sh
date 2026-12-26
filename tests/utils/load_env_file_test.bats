@@ -65,3 +65,48 @@ ENV
   [ "$status" -eq 0 ]
   [[ "${lines[1]}" =~ non_existing.env\ file\ not\ found,\ skipping\.\.\. ]]
 }
+
+@test "load_env_file reads the local file even if PATH has a match" {
+  mkdir bin
+  echo 'var1=wrong_file' >bin/test.env
+  PATH="$PWD/bin:$PATH"
+
+  load_env_file test.env
+
+  [ "$var1" = expected_value1 ]
+}
+
+@test "load_env_file accepts a file name that starts with a dash" {
+  echo 'from_dash=yes' >-local.env
+
+  load_env_file -local.env
+
+  [ "$from_dash" = yes ]
+}
+
+@test "load_env_file leaves allexport on if the caller set it" {
+  set -a
+  load_env_file test.env
+
+  [[ $- == *a* ]]
+}
+
+@test "load_env_file returns the file's failure when the caller checks it" {
+  echo 'return 17' >fail.env
+  local result=0
+
+  load_env_file fail.env || result=$?
+
+  [ "$result" -eq 17 ]
+  [[ $- != *a* ]]
+}
+
+@test "load_env_file treats -D as a filename even with nocasematch" {
+  shopt -s nocasematch
+  echo 'value=default' >.env
+  echo 'value=chosen' >-D
+
+  load_env_file -D
+
+  [ "$value" = chosen ]
+}

@@ -14,7 +14,7 @@ load ../scripts/helpers.sh
 
 @test "display_version with figlet" {
   mkdir -p "${BATS_TEST_TMPDIR}/bin"
-  printf '#!/usr/bin/env bash\necho "FIGLET $*"\n' >"${BATS_TEST_TMPDIR}/bin/figlet"
+  printf '#!/usr/bin/env bash\nif [ "$1" = -- ]; then shift; fi\necho "FIGLET $*"\n' >"${BATS_TEST_TMPDIR}/bin/figlet"
   chmod +x "${BATS_TEST_TMPDIR}/bin/figlet"
   PATH="${BATS_TEST_TMPDIR}/bin:$PATH"
 
@@ -65,4 +65,69 @@ load ../scripts/helpers.sh
 
   [ "$status" -eq 0 ]
   [ -z "$output" ]
+}
+
+@test "an existing display_version does not block the other helpers" {
+  run_clean bash -c 'display_version() { :; }; . scripts/utils.sh; log_info ready; help_title_section title'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *ready*TITLE* ]]
+}
+
+@test "display_version keeps backslashes with xpg_echo" {
+  run_clean bash -c '. scripts/helpers.sh; shopt -s xpg_echo; PATH=/dev/null; display_version 1.2.3 "C:\temp"'
+
+  [ "$output" = 'C:\temp script version 1.2.3' ]
+}
+
+@test "display_version keeps leading dashes out of figlet options" {
+  figlet() {
+    [ "$1" = -- ] || return 1
+    shift
+    printf '%s\n' "$*"
+  }
+
+  run display_version 1.2.3 -test
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-test script"* ]]
+}
+
+@test "modules load from a path with a leading dash, spaces and a glob" {
+  cp -R scripts "$BATS_TEST_TMPDIR/-my * scripts"
+  cd "$BATS_TEST_TMPDIR"
+
+  run_clean bash -c '
+    for file in utils logging formatting execs git helpers; do
+      . -- "-my * scripts/$file.sh"
+    done
+    log_info ready'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *ready* ]]
+}
+
+@test "display_version gets the default name even if it starts with a dash" {
+  run_clean bash -c '. scripts/helpers.sh; figlet() { echo "$*"; }; display_version 1.2.3' -tool
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"-tool script"* ]]
+}
+
+@test "exported helpers do not stop a child from printing its version" {
+  run_clean bash -c 'set -a; . scripts/helpers.sh; bash scripts/helpers.sh'
+
+  [ "$status" -eq 0 ]
+  [[ "${lines[-1]}" == *"version $UTILS_VERSION" ]]
+}
+
+@test "an exported version and function do not hide missing colors" {
+  run_clean bash -c '
+    . scripts/helpers.sh
+    export -f display_version
+    export UTILS_VERSION
+    env -u BLUE bash -c ". scripts/logging.sh; log_info ready"'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *ready* ]]
 }

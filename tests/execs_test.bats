@@ -186,3 +186,142 @@ run_in_bash() {
     [[ "$output" == *"Sleeping ✓"*"after"* ]]
   done
 }
+
+@test "execute keeps a subshell's own EXIT trap" {
+  run_in_bash '
+    trap "echo parent" EXIT
+    (trap "echo child" EXIT; execute true >/dev/null)'
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'child\nparent' ]
+}
+
+@test "execute adds cleanup even if another trap mentions its name" {
+  run_in_bash '
+    trap "echo before__execute_cleanup" EXIT
+    execute true >/dev/null
+    __EXECUTE_OUTPUT=$(mktemp)'
+
+  [ "$output" = before__execute_cleanup ]
+  [ -z "$(ls -A "$TMPDIR")" ]
+}
+
+@test "__execute_cleanup handles more than one job with a custom IFS" {
+  run_in_bash '
+    sleep 1 &>/dev/null &
+    sleep 1 &>/dev/null &
+    IFS=:
+    __execute_cleanup
+    jobs -pr
+    wait'
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "execute returns a failed mktemp status when the caller checks it" {
+  run_in_bash '
+    mktemp() { return 7; }
+    execute true || exit $?'
+
+  [ "$status" -eq 7 ]
+  [ -z "$output" ]
+}
+
+@test "execute accepts a command name that starts with a dash" {
+  run_in_bash '
+    function -tool() { :; }
+    execute -tool Working'
+
+  [ "$status" -eq 0 ]
+  [[ "$output" == *"Working "*"✓"* ]]
+}
+
+@test "execute waits for the command after a trapped signal" {
+  run_in_bash '
+    trap ":" USR1
+    execute "sleep 0.05; kill -USR1 \$\$; sleep 0.05; echo done; exit 9" Working'
+
+  [ "$status" -eq 9 ]
+  [[ "$output" == *done* ]]
+}
+
+@test "execute cleans up before a caller's EXIT trap exits" {
+  run_in_bash '
+    trap "echo caller; exit" EXIT
+    execute "kill -TERM \$\$; exec sleep 1" Working'
+
+  [ "$output" = caller ]
+  [ -z "$(ls -A "$TMPDIR")" ]
+}
+
+@test "execute keeps the status seen by the caller's EXIT trap" {
+  run_in_bash '
+    trap "echo status=\$?" EXIT
+    execute true >/dev/null
+    exit 23'
+
+  [ "$status" -eq 23 ]
+  [ "$output" = status=23 ]
+}
+
+@test "execute keeps an exit status above 128" {
+  run_in_bash 'execute "exit 143" Working'
+
+  [ "$status" -eq 143 ]
+  [[ "$output" == *"Working "*"⨯"* ]]
+}
+
+@test "execute ignores the empty EXIT trap in POSIX mode" {
+  run_in_bash 'set -o posix; execute true >/dev/null'
+
+  [ "$status" -eq 0 ]
+  [ -z "$output" ]
+}
+
+@test "execute lets commands read and set the caller's variable names" {
+  run_in_bash '
+    MSG=outside
+    execute "echo \$MSG; MSG=inside; echo \$MSG; exit 4" Working'
+
+  [ "$status" -eq 4 ]
+  [[ "$output" == *outside*inside* ]]
+}
+
+@test "execute removes its file when TMPDIR starts with a dash" {
+  run_in_bash '
+    cd "$TMPDIR"
+    mkdir -- -tmp
+    export TMPDIR=-tmp
+    execute true Working
+    [ -z "$(ls -A -- -tmp)" ]'
+
+  [ "$status" -eq 0 ]
+}
+
+@test "execute hides Bash's killed-job diagnostic with and without errexit" {
+  bats_require_minimum_version 1.5.0
+  local option
+  for option in -e +e; do
+    run --separate-stderr env -u BASH_ENV -u PS4 bash -c '
+      . scripts/execs.sh
+      set "$1"
+      execute "kill -KILL \$BASHPID" dies' bash "$option"
+
+    [ "$status" -eq 137 ]
+    [[ "$output" == *"dies "*"⨯"* ]]
+    [ -z "$stderr" ]
+  done
+}
+
+@test "execute keeps both output streams of an EXIT trap during wait" {
+  bats_require_minimum_version 1.5.0
+  run --separate-stderr env -u BASH_ENV -u PS4 bash -c '
+    . scripts/execs.sh
+    trap "echo out; echo err >&2" EXIT
+    execute "sleep 0.05; kill -TERM \$\$; exec sleep 1" Working'
+
+  [ "$status" -eq 143 ]
+  [ "$output" = out ]
+  [ "$stderr" = err ]
+}

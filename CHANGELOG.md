@@ -4,6 +4,45 @@ All notable changes to this project are listed here. The format follows
 [Keep a Changelog](https://keepachangelog.com/en/1.1.0/), and versions follow
 [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## Unreleased
+
+### Fixed
+
+- `ensure_confirmation` rejects `n` even when the caller puts it in `IFS`.
+- `ask_for_sudo` returns the error from `sudo -v` and skips the background
+  job if the password check fails.
+- `load_env_file` reads the file it checked, even if its name starts with
+  a dash or a file on `PATH` has the same name. It keeps `set -a` on if the
+  caller set it and returns errors from `source`.
+- `is_installed` and `not_installed` recognize builtins, functions and
+  commands with a leading dash or a trailing newline. `is_installed` fails
+  if any command is missing or you give no names.
+- `sanitize_name` prints names like `-n` as given.
+- `execute` waits through caught signals and returns the command's status.
+  It accepts commands that start with a dash and lets them use variables
+  like `MSG`. If `mktemp` fails, it returns that error. If a signal kills
+  the command, Bash's job message stays hidden.
+- `execute` keeps the caller's `EXIT` trap, even in a subshell or POSIX
+  mode. Cleanup runs before a trap that may call `exit`. It handles a
+  changed `IFS` and a `TMPDIR` that starts with a dash.
+- `log_info --label` without a name returns 2. `log_info`, `format` and
+  `load_env_file` still match flags by case with `nocasematch` on.
+- Log messages and version text keep backslashes with `xpg_echo` on.
+  `display_version` handles program names that start with a dash.
+- `bold`, `italic`, `underline` and `strikethrough` join words with spaces
+  even when the caller changes `IFS`.
+- `get_default_repo_branch` finds branches with brace expansion off.
+- The scripts load from paths that start with a dash. A function named
+  `display_version` no longer blocks the other helpers in a fresh shell.
+
+### Development
+
+- `bin/bump-version` ignores `CDPATH` and checks the current version before
+  editing the file. It also works in a path that starts with a dash.
+- `./test_scripts.sh` runs directly and leaves the caller's
+  `non-existing.env` alone. It handles project and temporary paths that
+  start with a dash.
+
 ## 0.18.0 - 2026-11-15
 
 ### Added

@@ -34,3 +34,10 @@ load ../../scripts/utils.sh
 
   [ "$status" -eq 0 ]
 }
+
+@test "ensure_confirmation still rejects n when IFS contains n" {
+  IFS=n run ensure_confirmation <<<n
+
+  [ "$status" -eq 1 ]
+  [[ "$output" =~ "Operation cancelled" ]]
+}
