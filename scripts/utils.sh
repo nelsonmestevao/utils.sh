@@ -23,18 +23,16 @@ function not_installed() {
   ! is_installed "$@"
 }
 
-# Stop the script when a command it needs is missing. Names all the missing
-# ones at once.
+# Stop the script when a command it needs is missing. Names all the missing ones.
 function require_commands() {
-  local cmd
-  local missing=()
+  local cmd missing=()
 
   for cmd in "$@"; do
     if not_installed "$cmd"; then missing+=("$cmd is not installed."); fi
   done
 
   if ((${#missing[@]})); then
-    log_error "${missing[@]}" "Please install what is missing and run this script again."
+    log_error "${missing[@]}"
     exit 1
   fi
 }

@@ -82,39 +82,24 @@ function log_debug() {
   __log "DEBUG" "DEBUG" "$MAGENTA" "$@"
 }
 
-# Runs when a command fails. Takes its exit code, the command, and the exit
-# code of each part when it is a pipeline.
 __report_error() {
   local -r exitCode="$1"
-  local cmd="$2"
-  local -r parts=$(($# - 2))
-  local lines=() i
+  local trace=() i
 
-  # Report only what ends the script. A failure in a subshell gets here again
-  # from the main shell, unless the script goes on.
+  # Skip subshells, as the main shell reports their failure too, and `set +e`,
+  # as the script goes on.
   if [ "$BASHPID" != "$$" ] || [[ $- != *e* ]]; then return 0; fi
 
-  # Bash knows only the last command of a pipeline, and only the `return` of a
-  # function that has ended.
-  if [[ "$cmd" == *$'\n'* ]]; then cmd="${cmd%%$'\n'*} ..."; fi
-  if [[ "$cmd" == "return" || "$cmd" == "return "* ]]; then cmd="a function called here"; fi
-  if ((parts > 1)); then cmd="... | ${cmd}"; fi
-
-  lines=("Exit code ${exitCode} from: ${cmd}")
-  for ((i = 1; i < ${#FUNCNAME[@]}; i++)); do
-    lines+=("at ${BASH_SOURCE[i]}:${BASH_LINENO[i - 1]} in ${FUNCNAME[i]}")
+  for ((i = 1; i < ${#BASH_SOURCE[@]}; i++)); do
+    trace+=("at ${BASH_SOURCE[i]}:${BASH_LINENO[i - 1]}")
   done
 
-  # The last one is the script itself, which bash also calls "main"
-  lines[-1]=${lines[-1]% in main}
-
-  log_error "${lines[@]}"
+  log_error "Stopped with exit code ${exitCode}" "${trace[@]}"
 }
 
-# From here on, when a failing command ends the script, print the command and
-# its line.
+# From here on, print where the script stopped when a failing command ends it.
 function report_errors() {
-  trap '__report_error "$?" "$BASH_COMMAND" "${PIPESTATUS[@]}"' ERR
+  trap '__report_error "$?"' ERR
 }
 
 if [ "$0" = "${BASH_SOURCE[0]}" ]; then display_version "$UTILS_VERSION"; fi

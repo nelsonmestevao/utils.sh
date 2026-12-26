@@ -8,17 +8,12 @@ All notable changes to this project are listed here. The format follows
 
 ### Added
 
-- `args.sh`, with `parse_args`. It reads a script's options and arguments,
-  answers `--help` and `--version`, and stops on unknown options and on missing
-  or extra arguments.
 - `require_commands` in `utils.sh` stops the script when a command it needs is
   missing, and names all the missing ones.
-- `on_exit` in `execs.sh` runs a command when the script ends. Call it as often
-  as you need: it keeps the earlier commands and the caller's `EXIT` trap.
-- `save_output` in `execs.sh` writes a command's output to a file only when the
-  command succeeds, so a failure never replaces a good file.
-- `report_errors` in `logging.sh` prints the command and the line when a failing
-  command ends the script. It is off until you call it.
+- `on_exit` in `execs.sh` runs a command when the script ends. It keeps the
+  commands you added before and your own `EXIT` trap.
+- `report_errors` in `logging.sh` prints the line where a failing command ended
+  the script. It is off until you call it.
 
 ### Fixed
 
