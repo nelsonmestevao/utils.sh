@@ -30,9 +30,9 @@ function display_version() {
     printf '%s' "${BLUE}${BOLD}"
     figlet -- "${program} script"
     printf '%s' "${RESET}"
-    printf 'version %s\n' "$version"
+    echo "version ${version}"
   else
-    printf '%s script version %s\n' "$program" "$version"
+    echo "${program} script version ${version}"
   fi
 }
 

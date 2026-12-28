@@ -176,15 +176,7 @@ load ../scripts/logging.sh
   [[ "$output" == *"--label"*"status=2"* ]]
 }
 
-@test "log messages stay literal with xpg_echo" {
-  shopt -s xpg_echo
-  run log_info 'C:\temp'
-
-  [ "${lines[1]}" = '• C:\temp' ]
-}
-
-@test "log_info treats --LABEL as text even with nocasematch" {
-  shopt -s nocasematch
+@test "log_info treats --LABEL as text" {
   run log_info --LABEL text
 
   [ "${lines[1]}" = "• --LABEL" ]

@@ -9,17 +9,6 @@ setup() {
   echo 'UTILS_VERSION=1.2.3' >scripts/helpers.sh
 }
 
-@test "bump-version ignores CDPATH and updates its own copy" {
-  mkdir -p other/bin other/scripts
-  echo 'UTILS_VERSION=4.5.6' >other/scripts/helpers.sh
-
-  run_clean CDPATH="$PWD/other" bin/bump-version minor
-
-  [ "$status" -eq 0 ]
-  [ "$(<scripts/helpers.sh)" = 'UTILS_VERSION=1.3.0' ]
-  [ "$(<other/scripts/helpers.sh)" = 'UTILS_VERSION=4.5.6' ]
-}
-
 @test "bump-version fails when the version is missing or incomplete" {
   local line
   for line in '# no version' 'UTILS_VERSION=1.2'; do

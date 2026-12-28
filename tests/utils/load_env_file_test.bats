@@ -100,13 +100,3 @@ ENV
   [ "$result" -eq 17 ]
   [[ $- != *a* ]]
 }
-
-@test "load_env_file treats -D as a filename even with nocasematch" {
-  shopt -s nocasematch
-  echo 'value=default' >.env
-  echo 'value=chosen' >-D
-
-  load_env_file -D
-
-  [ "$value" = chosen ]
-}

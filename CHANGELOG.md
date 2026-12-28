@@ -25,20 +25,17 @@ All notable changes to this project are listed here. The format follows
 - `execute` keeps the caller's `EXIT` trap, even in a subshell or POSIX
   mode. Cleanup runs before a trap that may call `exit`. It handles a
   changed `IFS` and a `TMPDIR` that starts with a dash.
-- `log_info --label` without a name returns 2. `log_info`, `format` and
-  `load_env_file` still match flags by case with `nocasematch` on.
-- Log messages and version text keep backslashes with `xpg_echo` on.
-  `display_version` handles program names that start with a dash.
+- `log_info --label` without a name returns 2.
+- `display_version` handles program names that start with a dash.
 - `bold`, `italic`, `underline` and `strikethrough` join words with spaces
   even when the caller changes `IFS`.
-- `get_default_repo_branch` finds branches with brace expansion off.
 - The scripts load from paths that start with a dash. A function named
   `display_version` no longer blocks the other helpers in a fresh shell.
 
 ### Development
 
-- `bin/bump-version` ignores `CDPATH` and checks the current version before
-  editing the file. It also works in a path that starts with a dash.
+- `bin/bump-version` checks the current version before editing the file. It
+  also works in a path that starts with a dash.
 - `./test_scripts.sh` runs directly and leaves the caller's
   `non-existing.env` alone. It handles project and temporary paths that
   start with a dash.
