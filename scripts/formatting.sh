@@ -35,16 +35,20 @@ function format() {
   # Unknown or missing names fall back to 0 (reset).
   # `shift 2 || shift`, so a flag without a value can't loop forever.
   while (($#)); do
-    if [ "$1" = -c ] || [ "$1" = --color ]; then
-      color=${COLORS[${2:-reset}]:-0}
-      shift 2 || shift
-    elif [ "$1" = -t ] || [ "$1" = --type ]; then
-      type=${TYPES[${2:-reset}]:-0}
-      shift 2 || shift
-    else
-      texts+=("$1")
-      shift
-    fi
+    case "$1" in
+      -c | --color)
+        color=${COLORS[${2:-reset}]:-0}
+        shift 2 || shift
+        ;;
+      -t | --type)
+        type=${TYPES[${2:-reset}]:-0}
+        shift 2 || shift
+        ;;
+      *)
+        texts+=("$1")
+        shift
+        ;;
+    esac
   done
 
   if ((color > 0)); then

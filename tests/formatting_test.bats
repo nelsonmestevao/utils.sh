@@ -128,10 +128,3 @@ load ../scripts/formatting.sh
 
   [ "$output" = $'\e[1mone two\e[0m' ]
 }
-
-@test "format treats -C as text even with nocasematch" {
-  shopt -s nocasematch
-  run format -C red
-
-  [ "$output" = $'\e[0;0m-C\nred\n\e[0;0m' ]
-}

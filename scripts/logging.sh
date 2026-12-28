@@ -36,7 +36,7 @@ function __log() {
   # Get symbols from https://coolsymbol.com/
   printf ' %s ╞%s\n' "${COLOR}${BOLD}${LABEL}${RESET}" "${pad// /═}"
   for msg in "$@"; do
-    printf '• %s\n' "$msg"
+    echo "• $msg"
   done
   echo "${line// /═}"
 }
@@ -58,21 +58,25 @@ function log_info() {
   local MSGS=()
 
   while (($#)); do
-    if [ "$1" = --label ]; then
-      if (($# < 2)); then
-        echo "log_info: --label needs a name" >&2
-        return 2
-      fi
-      LABEL=${2^^}
-      shift 2
-    elif [ "$1" = -- ]; then
-      shift
-      MSGS+=("$@")
-      break
-    else
-      MSGS+=("$1")
-      shift
-    fi
+    case "$1" in
+      --label)
+        if (($# < 2)); then
+          echo "log_info: --label needs a name" >&2
+          return 2
+        fi
+        LABEL=${2^^}
+        shift 2
+        ;;
+      --) # end argument parsing
+        shift
+        MSGS+=("$@")
+        break
+        ;;
+      *) # preserve positional arguments, even ones that start with -
+        MSGS+=("$1")
+        shift
+        ;;
+    esac
   done
 
   __log "INFO" "$LABEL" "$BLUE" "${MSGS[@]}"

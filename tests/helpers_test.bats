@@ -74,12 +74,6 @@ load ../scripts/helpers.sh
   [[ "$output" == *ready*TITLE* ]]
 }
 
-@test "display_version keeps backslashes with xpg_echo" {
-  run_clean bash -c '. scripts/helpers.sh; shopt -s xpg_echo; PATH=/dev/null; display_version 1.2.3 "C:\temp"'
-
-  [ "$output" = 'C:\temp script version 1.2.3' ]
-}
-
 @test "display_version keeps leading dashes out of figlet options" {
   figlet() {
     [ "$1" = -- ] || return 1

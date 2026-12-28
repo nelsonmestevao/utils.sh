@@ -46,11 +46,10 @@ function load_env_file() {
   local __env_status __env_options=$-
 
   while (($#)); do
-    if [ "$1" = -d ] || [ "$1" = -dbg ] || [ "$1" = --dbg ] || [ "$1" = --debug ]; then
-      __env_debug=1
-    else
-      __env_file="$1"
-    fi
+    case "$1" in
+      -d | -dbg | --dbg | --debug) __env_debug=1 ;;
+      *) __env_file="$1" ;;
+    esac
     shift
   done
 

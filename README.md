@@ -64,9 +64,8 @@ Run any file except `colors.sh` on its own to print the version, e.g.
 Set `LOG_LEVEL` to hide the lower levels. From low to high: `DEBUG` (the
 default), `INFO`, `WARNING`, `ERROR`. Case does not matter.
 
-Flags are case-sensitive, even with `shopt -s nocasematch`. Use
-`log_info -- --label` to print the word `--label`. A final `--label` without
-a name returns 2 and prints an error to stderr.
+Use `log_info -- --label` to print the word `--label`. A final `--label`
+without a name returns 2 and prints an error to stderr.
 
 Without `report_errors`, a command that fails quietly ends the script with no
 message. Call it once, near the top. It says nothing about failures you handle,

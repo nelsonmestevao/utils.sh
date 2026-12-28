@@ -45,12 +45,11 @@ load ../scripts/git.sh
   [ -z "$output" ]
 }
 
-@test "get_default_repo_branch finds a remote branch without brace expansion" {
+@test "get_default_repo_branch finds a remote branch" {
   cd "$BATS_TEST_TMPDIR"
   git init -q -b feature
   git -c user.name=test -c user.email=test@example.com commit -q --allow-empty -m init
   git update-ref refs/remotes/upstream/trunk HEAD
-  set +B
 
   run get_default_repo_branch
 

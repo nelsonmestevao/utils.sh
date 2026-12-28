@@ -8,14 +8,12 @@ set -Eeuo pipefail
 function get_default_repo_branch() {
   # Check if main exists and use instead of master
   command git rev-parse --git-dir &>/dev/null || return
-  local prefix branch
-  for prefix in heads remotes/origin remotes/upstream; do
-    for branch in main trunk mainline default; do
-      if command git show-ref -q --verify "refs/$prefix/$branch"; then
-        echo "$branch"
-        return
-      fi
-    done
+  local ref
+  for ref in refs/{heads,remotes/{origin,upstream}}/{main,trunk,mainline,default}; do
+    if command git show-ref -q --verify "$ref"; then
+      echo "${ref##*/}"
+      return
+    fi
   done
   echo master
 }
