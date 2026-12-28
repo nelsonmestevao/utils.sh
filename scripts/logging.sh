@@ -82,4 +82,24 @@ function log_debug() {
   __log "DEBUG" "DEBUG" "$MAGENTA" "$@"
 }
 
+__report_error() {
+  local -r exitCode="$1"
+  local trace=() i
+
+  # Skip subshells, as the main shell reports their failure too, and `set +e`,
+  # as the script goes on.
+  if [ "$BASHPID" != "$$" ] || [[ $- != *e* ]]; then return 0; fi
+
+  for ((i = 1; i < ${#BASH_SOURCE[@]}; i++)); do
+    trace+=("at ${BASH_SOURCE[i]}:${BASH_LINENO[i - 1]}")
+  done
+
+  log_error "Stopped with exit code ${exitCode}" "${trace[@]}"
+}
+
+# From here on, print where the script stopped when a failing command ends it.
+function report_errors() {
+  trap '__report_error "$?"' ERR
+}
+
 if [ "$0" = "${BASH_SOURCE[0]}" ]; then display_version "$UTILS_VERSION"; fi

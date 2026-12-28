@@ -6,6 +6,15 @@ All notable changes to this project are listed here. The format follows
 
 ## Unreleased
 
+### Added
+
+- `require_commands` in `utils.sh` stops the script when a command it needs is
+  missing, and names all the missing ones.
+- `on_exit` in `execs.sh` runs a command when the script ends. It keeps the
+  commands you added before and your own `EXIT` trap.
+- `report_errors` in `logging.sh` prints the line where a failing command ended
+  the script. It is off until you call it.
+
 ### Fixed
 
 - `ensure_confirmation` rejects `n` even when the caller puts it in `IFS`.

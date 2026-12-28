@@ -189,3 +189,50 @@ load ../scripts/logging.sh
 
   [ "${lines[1]}" = "• --LABEL" ]
 }
+
+# Run the bash code on stdin as a script of its own. The code starts on line 3.
+run_with_report_errors() {
+  bats_require_minimum_version 1.5.0
+  SCRIPT="${BATS_TEST_TMPDIR}/script.sh"
+  printf '%s\n' ". scripts/logging.sh" "report_errors" "$(</dev/stdin)" >"$SCRIPT"
+
+  run --separate-stderr env -u BASH_ENV -u PS4 bash "$SCRIPT"
+}
+
+@test "report_errors prints the exit code and the lines that led to it" {
+  run_with_report_errors <<'SH'
+inner() {
+  sh -c 'exit 3'
+}
+inner
+echo unreachable
+SH
+
+  [ "$status" -eq 3 ]
+  [ -z "$output" ]
+  [[ "${stderr_lines[0]}" =~ "FAIL" ]]
+  [ "${stderr_lines[1]}" = "• Stopped with exit code 3" ]
+  [ "${stderr_lines[2]}" = "• at ${SCRIPT}:4" ]
+  [ "${stderr_lines[3]}" = "• at ${SCRIPT}:6" ]
+}
+
+@test "report_errors reports a failure in a subshell once" {
+  run_with_report_errors <<<'(false)'
+
+  [ "$status" -eq 1 ]
+  [ "${#stderr_lines[@]}" -eq 4 ]
+}
+
+@test "report_errors is silent about exit and failures the script handles" {
+  run_with_report_errors <<'SH'
+if ! false; then echo handled; fi
+false || echo handled
+set +e
+false
+exit 4
+SH
+
+  [ "$status" -eq 4 ]
+  [ -z "$stderr" ]
+  [ "$output" = $'handled\nhandled' ]
+}

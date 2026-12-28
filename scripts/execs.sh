@@ -31,6 +31,15 @@ __set_trap() {
   trap -- "$current" "$signal"
 }
 
+# Run a command when the script ends, even on an error or when killed. One that
+# fails doesn't stop the others or change the exit code.
+# Usage: on_exit CMD [ARGS...]
+function on_exit() {
+  local cmd
+  printf -v cmd '%q ' "$@"
+  __set_trap EXIT "$cmd|| true"
+}
+
 # Runs on exit, in case the script ends in the middle of `execute`: ends the
 # jobs still running and removes the file with their output.
 __execute_cleanup() {

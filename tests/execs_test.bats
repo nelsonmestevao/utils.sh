@@ -325,3 +325,43 @@ run_in_bash() {
   [ "$output" = out ]
   [ "$stderr" = err ]
 }
+
+@test "on_exit runs each command as given, in order, when the script ends" {
+  run_in_bash 'on_exit printf "[%s]" "a  b" "\$HOME" "it'"'"'s" "*" ""; on_exit echo last; echo body'
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'body\n[a  b][$HOME][it\'s][*][]last' ]
+}
+
+@test "on_exit runs when a command fails or the script is killed" {
+  run_in_bash 'on_exit echo cleanup; (exit 7); echo unreachable'
+  [ "$status" -eq 7 ]
+  [ "$output" = "cleanup" ]
+
+  run_in_bash 'on_exit echo cleanup; kill -TERM $$; sleep 5'
+  [ "$status" -eq 143 ]
+  [ "$output" = "cleanup" ]
+}
+
+@test "a failing on_exit command stops neither the others nor the exit code" {
+  run_in_bash 'on_exit false; on_exit echo last; exit 3'
+
+  [ "$status" -eq 3 ]
+  [ "$output" = "last" ]
+}
+
+@test "on_exit keeps the caller's EXIT trap, and works with execute" {
+  run_in_bash 'trap "echo caller \$?" EXIT; on_exit echo mine; execute "exit 4" Working'
+
+  [ "$status" -eq 4 ]
+  [ "${lines[1]}" = "caller 4" ]
+  [ "${lines[2]}" = "mine" ]
+  [ -z "$(ls -A "$TMPDIR")" ]
+}
+
+@test "on_exit in a subshell runs only that subshell's commands" {
+  run_in_bash 'on_exit echo parent; (on_exit echo child; echo inside); echo body'
+
+  [ "$status" -eq 0 ]
+  [ "$output" = $'inside\nchild\nbody\nparent' ]
+}
